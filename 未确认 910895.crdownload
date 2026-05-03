@@ -1,0 +1,116 @@
+import os
+import requests
+from typing import List
+from dataclasses import dataclass
+from openai import OpenAI
+
+# ======================
+# 基础配置
+# ======================
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+MODEL = "gpt-5.3"
+
+# ======================
+# Agent 定义
+# ======================
+
+@dataclass
+class TopicAgent:
+    def fetch_hot_topics(self) -> List[str]:
+        # 示例：模拟热点（实际可接微博/知乎API）
+        return [
+            "AI就业趋势",
+            "大学生副业",
+            "短视频变现",
+            "ChatGPT应用"
+        ]
+
+
+@dataclass
+class WritingAgent:
+    def write_article(self, topic: str) -> str:
+        prompt = f"""
+        请围绕主题《{topic}》写一篇自媒体文章：
+        要求：
+        - 标题吸引人
+        - 结构清晰（开头+正文+总结）
+        - 适合公众号/知乎风格
+        """
+        
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=[{"role": "user", "content": prompt}]
+        )
+        return response.choices[0].message.content
+
+
+@dataclass
+class OptimizeAgent:
+    def optimize(self, article: str) -> str:
+        prompt = f"""
+        请优化以下文章：
+        - 提升标题点击率
+        - 增强逻辑
+        - 添加小标题
+        - 优化排版
+
+        内容：
+        {article}
+        """
+
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=[{"role": "user", "content": prompt}]
+        )
+        return response.choices[0].message.content
+
+
+@dataclass
+class PublishAgent:
+    def publish(self, article: str, filename: str):
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write(article)
+        print(f"已发布到本地文件: {filename}")
+
+
+# ======================
+# 主流程（多Agent协作）
+# ======================
+
+class ContentSystem:
+    def __init__(self):
+        self.topic_agent = TopicAgent()
+        self.writing_agent = WritingAgent()
+        self.optimize_agent = OptimizeAgent()
+        self.publish_agent = PublishAgent()
+
+    def run(self):
+        topics = self.topic_agent.fetch_hot_topics()
+
+        for i, topic in enumerate(topics):
+            print(f"正在处理主题: {topic}")
+
+            draft = self.writing_agent.write_article(topic)
+            optimized = self.optimize_agent.optimize(draft)
+
+            filename = f"article_{i}.txt"
+            self.publish_agent.publish(optimized, filename)
+
+
+# ======================
+# 运行入口
+# ======================
+
+if __name__ == "__main__":
+    system = ContentSystem()
+    system.run()
+
+# ======================
+# 扩展建议
+# ======================
+# 1. 接入真实热点API（微博/知乎/百度）
+# 2. 增加数据库（存储文章）
+# 3. 接入微信公众号/小红书自动发布API
+# 4. 加入数据分析Agent（阅读量/点击率优化）
+# 5. 使用任务队列（Celery）实现自动日更
